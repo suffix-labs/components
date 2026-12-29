@@ -1,27 +1,34 @@
-/** Lifecycle of the one preview this server started, plus status of any preview on a port. */
+/**
+ * Lifecycle of one preview target, plus status of a preview started elsewhere.
+ * "design" is the configured design. "self" is the workbench, the tool's own UI.
+ */
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { stripAnsi, type Workspace } from "./workspace.js";
 
-export const DEFAULT_PORT = 8081;
+export const targets = { design: { port: 8081, args: [] }, self: { port: 8082, args: ["--self"] } } as const;
+export type Target = keyof typeof targets;
 const LOG_LIMIT = 8_000;
 /** Below the common 60 s MCP request timeout. */
 const START_WAIT_MS = 45_000;
 
 export class Preview {
   private child: ChildProcess | undefined;
-  private port = DEFAULT_PORT;
+  private port: number;
   private log = "";
 
-  constructor(private readonly ws: Workspace) {}
+  constructor(private readonly ws: Workspace, private readonly target: Target) {
+    this.port = targets[target].port;
+  }
 
-  async start(port = DEFAULT_PORT) {
+  async start(port: number = targets[this.target].port) {
     if (this.child) return this.status(port);
     const existing = await this.status(port);
     if (existing.running) return existing;
+    if (existing.otherTarget) throw new Error(`Port ${port} is serving the '${existing.otherTarget}' preview. Pass another port.`);
     this.port = port;
     this.log = "";
-    const child = spawn(process.execPath, [join(this.ws.root, "scripts/designer.mjs"), "--port", String(port)], {
+    const child = spawn(process.execPath, [join(this.ws.root, "scripts/designer.mjs"), ...targets[this.target].args, "--port", String(port)], {
       cwd: this.ws.root,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -48,11 +55,17 @@ export class Preview {
     const url = `http://localhost:${port}`;
     let build: unknown;
     let running = false;
+    let otherTarget: string | undefined;
     try {
       const response = await fetch(`${url}/design-status.json`, { signal: AbortSignal.timeout(2_000) });
       // Require the status contract, so an unrelated server on the port is not mistaken for a preview.
       build = await response.json();
-      running = typeof (build as { state?: unknown } | null)?.state === "string";
+      const status = build as { state?: unknown; target?: string } | null;
+      running = typeof status?.state === "string";
+      if (running && status?.target && status.target !== this.target) {
+        running = false;
+        otherTarget = status.target;
+      }
     } catch {
       build = undefined;
     }
@@ -61,6 +74,7 @@ export class Preview {
       starting: !running && this.child !== undefined,
       startedByThisServer: this.child !== undefined,
       url,
+      ...(otherTarget ? { otherTarget } : {}),
       ...(running ? { build } : {}),
       ...(this.log ? { log: this.log.trim().split("\n").slice(-20) } : {}),
     };

@@ -16,7 +16,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ds build
+      - run: pnpm design:self --build
+      - name: Workbench is up to date with the generator
+        run: |
+          git add -N design/tool-dist
+          git diff --exit-code design/tool-dist || { echo "::error::Run 'pnpm design:self --build' and commit design/tool-dist."; exit 1; }
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build

@@ -16,6 +16,7 @@ const guides = {
   "preview-adapter": { file: "AGENTS.md", section: "## Preview app", about: "Preview architecture and adding a kit adapter" },
   releases: { file: ".agents/skills/release-design/SKILL.md", about: "Versioning and releasing a changed design" },
   "app-update": { file: ".agents/skills/update-design-package/SKILL.md", about: "Moving an app to a newer design package" },
+  "self-dev": { file: "docs/SELF-DEV.md", about: "Improving this tool's own UI with the tool" },
 } as const satisfies Record<string, { file: string; section?: string; about: string }>;
 
 export type GuideTopic = keyof typeof guides;

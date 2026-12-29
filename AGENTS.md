@@ -102,6 +102,13 @@ source is `design/system.json`; TypeScript default-export sources also work.
   *behavior* cannot be expressed by any archetype, declare it as `custom`
   rather than bending a primitive out of shape.
 
+## Self-dev
+
+`pnpm design:self` runs the live loop on the tool's own UI. Read
+`docs/SELF-DEV.md` before changing `design/tool.json` or `examples/gallery`.
+After changing the generator, run `pnpm design:self --build` and commit
+`design/tool-dist`. CI fails when it is out of date.
+
 ## MCP server
 
 `packages/mcp` exposes this workspace as MCP tools (registered in `.mcp.json`).

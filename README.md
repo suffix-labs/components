@@ -87,6 +87,12 @@ examples/demo         Realistic settings-screen app consuming the package
 All example apps run on iOS, Android, and web (`react-native-web`) from one
 codebase. New to the repo as a designer? Start with [the designer guide](docs/DESIGNER.md).
 
+## Improving the tool with itself
+
+`pnpm design:self` opens the workbench, the tool's own UI, and rebuilds it when
+you edit its design (`design/tool.json`), the starter system or the generator.
+See [docs/SELF-DEV.md](docs/SELF-DEV.md).
+
 ## MCP server
 
 Agents can use the workspace through MCP instead of learning the CLI. Clients
