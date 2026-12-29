@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCopy, fixCopy, flattenMessages, type CopyRules } from "./index";
+import { checkCopy, fixCopy, fixMessages, flattenMessages, type CopyRules } from "./index";
 
 const all: CopyRules = {
   curlyApostrophes: true,
@@ -81,5 +81,15 @@ describe("flattenMessages", () => {
       { key: "ns.a.c.0", text: "y" },
       { key: "ns.a.c.1", text: "z" },
     ]);
+  });
+});
+
+describe("fixMessages", () => {
+  it("keeps the tree shape, including dotted keys and arrays", () => {
+    const tree = { "a.b": "don't", nested: { list: ["can't", 3], ok: "fine" } };
+    expect(fixMessages(tree, { curlyApostrophes: true })).toEqual({
+      "a.b": "don\u2019t",
+      nested: { list: ["can\u2019t", 3], ok: "fine" },
+    });
   });
 });

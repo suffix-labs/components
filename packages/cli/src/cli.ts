@@ -9,7 +9,7 @@ import { extractKit } from "@components/kit/src/extract.js";
 import { starterDesignSystem } from "@components/schema";
 import { generateScreens, helpers, validateScreens, type ScreenSpecFile } from "@components/screens";
 import { validateDesignSystem } from "@components/validator";
-import { flattenMessages, checkCopy, fixCopy, formatFindings, type CopyRules } from "@components/copy";
+import { flattenMessages, checkCopy, fixMessages, formatFindings, type CopyRules } from "@components/copy";
 import { loadKitForSource } from "./loadKit.js";
 import { formatStatus, release, releasePaths, statusOf, type Snapshot } from "./release.js";
 import type { KitManifest } from "@components/kit";
@@ -392,19 +392,7 @@ function copyCheck(files: string[], rulesPath: string | undefined, fix: boolean)
 
     const entries = flattenMessages(tree, "", absPath);
     if (fix) {
-      const fixed = fixCopy(entries, rules);
-      // Write back the fixed tree
-      let out = tree as Record<string, unknown>;
-      for (const e of fixed) {
-        // Reconstruct nested path
-        const parts = e.key.split(".").filter(Boolean);
-        let node: Record<string, unknown> = out;
-        for (let i = 0; i < parts.length - 1; i++) {
-          node = node[parts[i]!] as Record<string, unknown>;
-        }
-        node[parts[parts.length - 1]!] = e.text;
-      }
-      writeFileSync(absPath, `${JSON.stringify(out, null, 2)}\n`);
+      writeFileSync(absPath, `${JSON.stringify(fixMessages(tree, rules), null, 2)}\n`);
       process.stdout.write(`Fixed ${absPath}\n`);
     } else {
       const findings = checkCopy(entries, rules);

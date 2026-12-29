@@ -175,6 +175,18 @@ export function fixCopy(entries: CopyEntry[], rules: CopyRules): CopyEntry[] {
   });
 }
 
+/** Apply mechanical fixes to every string in a JSON message tree, preserving its shape (nested objects, arrays, keys containing dots). */
+export function fixMessages(tree: unknown, rules: CopyRules, prefix = ""): unknown {
+  if (typeof tree === "string") return fixCopy([{ key: prefix, text: tree }], rules)[0]!.text;
+  if (Array.isArray(tree)) return tree.map((v, i) => fixMessages(v, rules, `${prefix}.${i}`));
+  if (tree && typeof tree === "object") {
+    return Object.fromEntries(
+      Object.entries(tree).map(([k, v]) => [k, fixMessages(v, rules, prefix ? `${prefix}.${k}` : k)]),
+    );
+  }
+  return tree;
+}
+
 /** Flatten an i18next-style JSON tree (`{ a: { b: "x" } }`) into entries keyed `prefix.a.b`. Arrays index by position. */
 export function flattenMessages(tree: unknown, prefix = "", file?: string): CopyEntry[] {
   const out: CopyEntry[] = [];
