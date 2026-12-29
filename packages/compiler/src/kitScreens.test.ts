@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import type { KitScreenSpec } from "@components/schema";
+import { starterDesignSystem } from "@components/schema";
+import { generateDesignSystemPackage } from "./index";
 import { generateScreenModule, generatePreviewModule } from "./kitScreens";
 import type { KitManifest } from "@components/kit";
 
@@ -17,6 +19,23 @@ describe("kit screen source module resolution", () => {
     } as KitManifest, { title: "Hello" });
     expect(source).toContain('import { copy } from "../copy";');
     expect(source).not.toContain('../copy.js');
+  });
+});
+
+describe("kit screens as an installable package", () => {
+  it("exports screens and their types, and names the kit as a peer dependency", () => {
+    const kitManifest = {
+      schemaVersion: 1, packageName: "test-kit", entryFile: "index.ts", extractedAt: "2026-12-29T00:00:00Z",
+      components: [{ name: "Label", importSpecifier: "test-kit", sourceFile: "index.ts", props: [], inheritedPropCount: 0 }],
+    } as KitManifest;
+    const files = generateDesignSystemPackage({
+      ...starterDesignSystem(),
+      screens: { Demo: { model: {}, actions: {}, states: { ready: { root: { c: "Label" } } }, scenarios: { regular: { state: "ready", model: {} } } } },
+    }, { kitManifest });
+    const read = (path: string) => files.find((f) => f.path === path)!.contents;
+    expect(read("src/index.ts")).toContain('export { DemoScreen } from "./screens/Demo";');
+    expect(read("src/index.ts")).toContain('export type { DemoActions, DemoModel, DemoState } from "./screens/Demo";');
+    expect(JSON.parse(read("package.json")).peerDependencies["test-kit"]).toBe("*");
   });
 });
 

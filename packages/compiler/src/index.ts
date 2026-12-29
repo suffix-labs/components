@@ -83,10 +83,11 @@ export function generateDesignSystemPackage(
         packageName,
         version,
         designSystem.flows.length > 0,
+        designSystem.screens ? options.kitManifest?.packageName : undefined,
       ),
     },
     { path: "README.md", contents: generateReadme(designSystem, packageName) },
-    { path: "src/index.ts", contents: generateIndexModule(designSystem) },
+    { path: "src/index.ts", contents: generateIndexModule(designSystem, Boolean(options.kitManifest)) },
     { path: "src/tokens.ts", contents: generateTokensModule(designSystem) },
     { path: "src/theme.ts", contents: generateThemeModule() },
     { path: "src/Gallery.tsx", contents: generateGalleryModule(designSystem) },
@@ -147,6 +148,7 @@ function generatePackageManifest(
   packageName: string,
   version: string,
   hasFlows: boolean,
+  kitPackage?: string,
 ): string {
   return `${JSON.stringify(
     {
@@ -160,6 +162,7 @@ function generatePackageManifest(
         "@expo/ui": ">=58.0.0",
         react: "*",
         "react-native": "*",
+        ...(kitPackage ? { [kitPackage]: "*" } : {}),
         ...(hasFlows ? { "@xstate/react": ">=4.0.0", xstate: ">=5.0.0" } : {}),
       },
     },
@@ -272,7 +275,12 @@ export function useTheme(): Theme {
 // index.ts
 // ---------------------------------------------------------------------------
 
-function generateIndexModule(designSystem: DesignSystem): string {
+function generateIndexModule(designSystem: DesignSystem, hasKit = false): string {
+  const screenExports = Object.keys(hasKit ? (designSystem.screens ?? {}) : {}).flatMap((name) => [
+    `export { ${name}Screen } from "./screens/${name}";`,
+    `export type { ${name}Actions, ${name}Model, ${name}State } from "./screens/${name}";`,
+  ]);
+
   const componentExports = designSystem.components.flatMap((component) => {
     const extraType =
       component.archetype === "text"
@@ -344,6 +352,7 @@ function generateIndexModule(designSystem: DesignSystem): string {
     `export { themes, useTheme } from "./theme";`,
     `export type { FontWeight, TextStyleToken, Theme } from "./theme";`,
     `export { Gallery } from "./Gallery";`,
+    ...screenExports,
     ...(designSystem.components.some((c) => c.archetype === "custom")
       ? [
           `export { CustomComponentsProvider, useCustomComponents } from "./custom";`,
