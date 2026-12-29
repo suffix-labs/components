@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,6 +11,7 @@ import { generateScreens, helpers, validateScreens, type ScreenSpecFile } from "
 import { validateDesignSystem } from "@components/validator";
 import { flattenMessages, checkCopy, fixCopy, formatFindings, type CopyRules } from "@components/copy";
 import { loadKitForSource } from "./loadKit.js";
+import { formatStatus, release, releasePaths, statusOf, type Snapshot } from "./release.js";
 import type { KitManifest } from "@components/kit";
 
 const DEFAULT_SOURCE = "design/system.json";
@@ -22,6 +23,12 @@ Usage:
   ds init  [source]              Write a starter design-system source document.
   ds check [source]              Validate the source document.
   ds build [source] [--out dir]  Validate, then generate the package.
+  ds diff  [source] [--check] [--json]
+                                 What changed since the last release, and the
+                                 version it needs. No source: every design with
+                                 a release in design/releases. --check fails
+                                 when a version is too low.
+  ds release <source>            Set the version and record the release.
   ds screens <spec> --out file   Generate host-design-system screens from a
                                  screen spec module (default export: (h) => spec).
   ds copy check <files...>       Check locale JSON files against copy rules.
@@ -58,6 +65,8 @@ async function main(argv: string[]): Promise<number> {
       "include-inherited": { type: "boolean" },
       rules: { type: "string" },
       fix: { type: "boolean" },
+      check: { type: "boolean" },
+      json: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -102,6 +111,16 @@ async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
+  if (command === "diff") return diff(subOrSource, values.check ?? false, values.json ?? false);
+
+  if (command === "release") {
+    if (!subOrSource) {
+      process.stderr.write("ds release needs <source>.\n");
+      return 1;
+    }
+    return releaseDesign(resolve(subOrSource));
+  }
+
   const sourcePath = resolve(subOrSource ?? DEFAULT_SOURCE);
 
   switch (command) {
@@ -127,6 +146,48 @@ async function main(argv: string[]): Promise<number> {
       process.stderr.write(`Unknown command '${command}'.\n\n${HELP}`);
       return 1;
   }
+}
+
+async function loadValid(sourcePath: string) {
+  const source = await readSource(sourcePath);
+  const kit = await loadKitForSource(source, sourcePath);
+  const result = validateDesignSystem(source, kit);
+  if (!result.ok) {
+    throw new Error(`${sourcePath} is invalid. Run 'ds check' on it first.\n${result.issues.map((i) => `  ${i.path}: ${i.message}`).join("\n")}`);
+  }
+  return { design: result.designSystem, kit };
+}
+
+async function diff(source: string | undefined, checkOnly: boolean, json: boolean): Promise<number> {
+  const dir = resolve("design/releases");
+  const paths = source
+    ? [resolve(source)]
+    : existsSync(dir)
+      ? readdirSync(dir).filter((f) => f.endsWith(".json")).sort()
+          .map((f) => resolve("design", (JSON.parse(readFileSync(join(dir, f), "utf8")) as Snapshot).source))
+      : [];
+  const statuses = [];
+  for (const path of paths) {
+    const { design, kit } = await loadValid(path);
+    statuses.push(statusOf(design, kit, path));
+  }
+  if (json) process.stdout.write(`${JSON.stringify(statuses, null, 2)}\n`);
+  else if (statuses.length === 0) process.stdout.write("No released designs yet.\n");
+  else process.stdout.write(statuses.map(formatStatus).join("\n"));
+  return checkOnly && statuses.some((s) => !s.versionOk) ? 1 : 0;
+}
+
+async function releaseDesign(sourcePath: string): Promise<number> {
+  const { design, kit } = await loadValid(sourcePath);
+  const { version, status } = release(design, kit, sourcePath);
+  if (status.released === version) {
+    process.stdout.write(`${status.source}: nothing to release, still ${version}.\n`);
+    return 0;
+  }
+  for (const c of status.changes) process.stdout.write(`  ${c.level.padEnd(8)}  ${c.path}: ${c.message}\n`);
+  process.stdout.write(`Released ${design.metadata.name} ${version}${status.released ? ` (was ${status.released})` : ""}\n`);
+  process.stdout.write(`Commit ${sourcePath} and ${releasePaths(sourcePath).snapshot.replace(/json$/, "{json,md}")}\n`);
+  return 0;
 }
 
 function init(sourcePath: string): number {

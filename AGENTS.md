@@ -19,6 +19,14 @@ validates, generates and watches the configured source while serving its preview
 - Check direct scenario links, both themes and edited content in the preview.
   Web review does not substitute for native/accessibility/integration testing.
 
+## Design versions
+
+A generated package is an API that apps depend on. After changing a design that
+has been released (it has a file in `design/releases/`), or when asked to
+release one, follow `.agents/skills/release-design/SKILL.md`. To move an app to
+a newer design package, follow `.agents/skills/update-design-package/SKILL.md`.
+Never edit files in `design/releases/` by hand.
+
 The standalone token/component generator below remains available. Its default
 source is `design/system.json`; TypeScript default-export sources also work.
 

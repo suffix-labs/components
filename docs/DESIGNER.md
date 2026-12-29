@@ -75,6 +75,26 @@ It does not prove native keyboard behavior, accessibility, gestures, safe-area
 layout or service correctness. Native review and app integration still matter.
 Sharing screen code removes a separate reimplementation, not platform testing.
 
+## Versions
+
+Apps depend on your design, so each release has a version. Ask your agent:
+
+> Release this design. Tell me what changed for the app and whether it breaks it.
+
+It runs `pnpm ds diff <source>` to sort the changes, then `pnpm ds release <source>`
+to set the version and add to the changelog in `design/releases/`.
+
+| Change | Level | 0.x version | From 1.0.0 |
+|---|---|---|---|
+| Looks, wording, example data | fix | 0.1.0 to 0.1.1 | 1.0.0 to 1.0.1 |
+| New screen, state, component or token | feature | 0.1.0 to 0.1.1 | 1.0.0 to 1.1.0 |
+| Any data field or callback added, removed or changed; a screen, state, component or token removed | breaking | 0.1.0 to 0.2.0 | 1.0.0 to 2.0.0 |
+
+A breaking change is allowed. The version tells the app team to expect work.
+`ds diff` cannot judge meaning: if a field keeps its name and type but now means
+something else, treat it as breaking and set the higher version yourself.
+It also does not compare the component kit's own code, which is versioned apart.
+
 ## Handing a design to the app
 
 Commit the source and run `pnpm ds check <source>` followed by

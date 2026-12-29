@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "source": "send-message.ts",
+  "version": "0.1.0",
+  "contract": {
+    "packageName": "@example/message-screens",
+    "kitPackage": "@example/kit",
+    "tokens": {},
+    "components": {},
+    "screens": {
+      "MessageCompose": {
+        "model": {
+          "recipientName": "string",
+          "body": "string",
+          "bodyEmpty": "boolean",
+          "busy": "boolean"
+        },
+        "actions": {
+          "BACK": "no value",
+          "SEND": "no value",
+          "UPDATE_BODY": "string"
+        },
+        "states": [
+          "ready",
+          "errorNetwork"
+        ]
+      }
+    },
+    "flows": {},
+    "output": "63f2705856b2e3ce897d7f72850fdfe12d3f7f64e9cedcd0d0cd046cd3df0aa4"
+  }
+}
