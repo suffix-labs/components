@@ -372,6 +372,15 @@
               "text": "Everything on this screen is generated from the source document."
             },
             {
+              "kind": "segmented",
+              "component": "WbTabs",
+              "options": [
+                "Starter",
+                "This tool"
+              ],
+              "selected": "Starter"
+            },
+            {
               "kind": "surface",
               "component": "Panel",
               "children": [

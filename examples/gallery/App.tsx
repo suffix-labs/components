@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useMachine } from "@xstate/react";
+import { BuildStatusOverlay, useBuildStatus, type BuildStatus } from "@components/preview";
 
 // The workbench's own chrome is generated from design/tool.json. The tool is
 // its own first customer: every visual element on screen below comes out of
-// the same compiler it exists to demonstrate.
+// the same compiler it exists to demonstrate. `pnpm design:self` rebuilds it
+// on every edit.
 import {
   EntryRow,
   Panel,
@@ -19,72 +21,30 @@ import {
   useTheme,
   workbenchFlowMachine,
 } from "@workbench/design-system";
+import { readRoute, writeRoute } from "./route";
+import { componentDetail, flowDetail, subjectNames, subjects, tokenEntries, tokenTabs, type Subject, type SubjectName, type TokenTab } from "./subjects";
 
-// The design system under inspection (design/system.json). The workbench
-// reads its real token tables and renders its real Gallery and flows.
-import {
-  DeleteAccountFlow,
-  Gallery,
-  palette,
-  radius,
-  spacing,
-  typography,
-} from "@starter/design-system";
-
-const inspected = {
-  name: "Starter Design System",
-  source: "design/system.json",
-  components: [
-    { name: "Button", archetype: "button", detail: "3 variants" },
-    { name: "AppText", archetype: "text", detail: "5 roles" },
-    { name: "Card", archetype: "surface", detail: "2 variants" },
-  ],
-  flows: [{ name: "DeleteAccount", screens: 3 }],
-};
-
-type TokenTab = "Colors" | "Spacing" | "Radius" | "Type";
-
-function tokenEntries(tab: TokenTab): { title: string; value: string }[] {
-  switch (tab) {
-    case "Colors":
-      return Object.entries(palette.light).map(([name, light]) => ({
-        title: name,
-        value: `${light} / ${palette.dark[name as keyof typeof palette.dark]}`,
-      }));
-    case "Spacing":
-      return Object.entries(spacing).map(([name, v]) => ({ title: name, value: `${v}dp` }));
-    case "Radius":
-      return Object.entries(radius).map(([name, v]) => ({ title: name, value: `${v}dp` }));
-    case "Type":
-      return Object.entries(typography).map(([name, t]) => ({
-        title: name,
-        value: `${t.fontSize}/${t.fontWeight}`,
-      }));
-  }
-}
-
-function TokensScreen({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState<TokenTab>("Colors");
-  const [query, setQuery] = useState("");
-  const entries = useMemo(
-    () => tokenEntries(tab).filter((e) => e.title.toLowerCase().includes(query.toLowerCase())),
-    [tab, query],
-  );
+function Page({ title, caption, onBack, children }: { title: string; caption?: string; onBack: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: 12 }}>
-      <WbText role="title">Tokens</WbText>
-      <WbTabs
-        options={["Colors", "Spacing", "Radius", "Type"]}
-        value={tab}
-        onChange={(v) => setTab(v as TokenTab)}
-      />
+      <WbText role="title">{title}</WbText>
+      {caption && <WbText role="caption">{caption}</WbText>}
+      {children}
+      <WbButton variant="ghost" label="Back" onPress={onBack} />
+    </View>
+  );
+}
+
+function TokensScreen({ subject, onBack }: { subject: Subject; onBack: () => void }) {
+  const [tab, setTab] = useState<TokenTab>("Colors");
+  const [query, setQuery] = useState("");
+  const all = useMemo(() => tokenEntries(subject.doc, tab), [subject, tab]);
+  const entries = all.filter((e) => e.title.toLowerCase().includes(query.toLowerCase()));
+  return (
+    <Page title="Tokens" caption={subject.doc.metadata.name} onBack={onBack}>
+      <WbTabs options={[...tokenTabs]} value={tab} onChange={(v) => setTab(v as TokenTab)} />
       <WbInput placeholder="Filter tokens" value={query} onChangeText={setQuery} />
-      {(tab === "Spacing" || tab === "Radius") && (
-        <WbChart
-          data={tokenEntries(tab).map((e) => parseFloat(e.value))}
-          tinted
-        />
-      )}
+      {(tab === "Spacing" || tab === "Radius") && <WbChart data={all.map((e) => parseFloat(e.value))} tinted />}
       <Panel>
         {entries.length === 0 ? (
           <WbState glyph="∅" title="No matches" description={`No ${tab.toLowerCase()} token matches "${query}".`} />
@@ -92,124 +52,130 @@ function TokensScreen({ onBack }: { onBack: () => void }) {
           entries.map((e) => <EntryRow key={e.title} title={e.title} value={e.value} />)
         )}
       </Panel>
-      <WbButton variant="ghost" label="Back" onPress={onBack} />
-    </View>
+    </Page>
+  );
+}
+
+function CheckResult({ status }: { status: BuildStatus | null }) {
+  if (!status) {
+    return <WbState glyph="?" title="No live checks" description="Start the workbench with `pnpm design:self` to check and rebuild on every edit." />;
+  }
+  if (status.state === "building") return <WbState glyph="…" title="Building" description="Checking the design sources." />;
+  if (status.state === "error") {
+    return <WbState glyph="!" title="Build failed" description={`${status.error ?? "Unknown error"}\n\nThe last good build is still shown.`} />;
+  }
+  return (
+    <WbState
+      glyph="✓"
+      title="Both designs are valid"
+      description={`design/tool.json and design/system.json passed and built in ${status.durationMs ?? 0} ms, at ${new Date(status.ts).toLocaleTimeString()}.`}
+    />
   );
 }
 
 export default function App() {
   const theme = useTheme();
-  const [state, send] = useMachine(workbenchFlowMachine);
+  const status = useBuildStatus();
+  const [initial] = useState(readRoute);
+  const [state, send] = useMachine(workbenchFlowMachine, {
+    snapshot: workbenchFlowMachine.resolveState({ value: initial.screen, context: {} } as Parameters<typeof workbenchFlowMachine.resolveState>[0]),
+  });
+  const [subjectName, setSubjectName] = useState<SubjectName>(initial.subject);
+  const [flowName, setFlowName] = useState(initial.flow);
   const screen = String(state.value);
+  const subject: Subject = subjects[subjectName];
+  const { doc } = subject;
+  const flow = doc.flows.find((f) => f.name === flowName) ?? doc.flows[0];
+  const Flow = flow && subject.flow(flow.name);
+  const back = () => send({ type: "BACK" });
+
+  useEffect(() => writeRoute({ screen, subject: subjectName, flow: flow?.name }), [screen, subjectName, flow?.name]);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingTop: 64, gap: 12, maxWidth: 720, width: "100%", alignSelf: "center" }}
-    >
-      <StatusBar style="auto" />
+    <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, paddingTop: 64, gap: 12, maxWidth: 720, width: "100%", alignSelf: "center" }}
+      >
+        <StatusBar style="auto" />
 
-      {(screen === "overview" || screen === "confirmSheet") && (
-        <View style={{ gap: 12 }}>
-          <WbText role="headline">Design system</WbText>
-          <WbText role="caption">
-            This workbench is generated from design/tool.json by the same compiler it inspects.
-          </WbText>
-          <Panel>
-            <WbText role="title">{inspected.name}</WbText>
-            <WbText role="caption">{inspected.source}</WbText>
-            <WbButton label="Tokens" onPress={() => send({ type: "TOKENS" })} />
-            <WbButton variant="soft" label="Components" onPress={() => send({ type: "COMPONENTS" })} />
-            <WbButton variant="soft" label="Flows" onPress={() => send({ type: "FLOWS" })} />
-            <WbButton variant="ghost" label="Checks" onPress={() => send({ type: "CHECKS" })} />
-            <WbButton variant="ghost" label="Sheet demo" onPress={() => send({ type: "SHEET" })} />
-          </Panel>
-          <WbSheet
-            onClose={() => send({ type: "CLOSE" })}
-            title="Sheets work"
-            visible={screen === "confirmSheet"}
-          >
+        {(screen === "overview" || screen === "confirmSheet") && (
+          <View style={{ gap: 12 }}>
+            <WbText role="headline">Design system</WbText>
             <WbText role="caption">
-              This screen is a statechart state presented as a bottom sheet.
+              This workbench is generated from design/tool.json by the same compiler it inspects.
             </WbText>
-            <WbButton label="Close" onPress={() => send({ type: "CLOSE" })} />
-          </WbSheet>
-        </View>
-      )}
+            <WbTabs options={subjectNames} value={subjectName} onChange={(v) => setSubjectName(v as SubjectName)} />
+            <Panel>
+              <WbText role="title">{doc.metadata.name}</WbText>
+              <WbText role="caption">{`${subject.source}, version ${doc.metadata.version}`}</WbText>
+              <WbButton label="Tokens" onPress={() => send({ type: "TOKENS" })} />
+              <WbButton variant="soft" label="Components" onPress={() => send({ type: "COMPONENTS" })} />
+              <WbButton variant="soft" label="Flows" onPress={() => send({ type: "FLOWS" })} />
+              <WbButton variant="ghost" label="Checks" onPress={() => send({ type: "CHECKS" })} />
+              <WbButton variant="ghost" label="Sheet demo" onPress={() => send({ type: "SHEET" })} />
+            </Panel>
+            <WbSheet onClose={() => send({ type: "CLOSE" })} title="Sheets work" visible={screen === "confirmSheet"}>
+              <WbText role="caption">This screen is a statechart state presented as a bottom sheet.</WbText>
+              <WbButton label="Close" onPress={() => send({ type: "CLOSE" })} />
+            </WbSheet>
+          </View>
+        )}
 
-      {screen === "tokens" && <TokensScreen onBack={() => send({ type: "BACK" })} />}
+        {screen === "tokens" && <TokensScreen subject={subject} onBack={back} />}
 
-      {screen === "components" && (
-        <View style={{ gap: 12 }}>
-          <WbText role="title">Components</WbText>
-          <Panel>
-            {inspected.components.map((c) => (
-              <EntryRow
-                key={c.name}
-                title={c.name}
-                subtitle={c.archetype}
-                value={c.detail}
-                onPress={() => send({ type: "OPEN_GALLERY" })}
-              />
-            ))}
-          </Panel>
-          <WbButton variant="ghost" label="Back" onPress={() => send({ type: "BACK" })} />
-        </View>
-      )}
+        {screen === "components" && (
+          <Page title="Components" caption={doc.metadata.name} onBack={back}>
+            <Panel>
+              {doc.components.map((c) => (
+                <EntryRow key={c.name} title={c.name} subtitle={c.archetype} value={componentDetail(c)} onPress={() => send({ type: "OPEN_GALLERY" })} />
+              ))}
+            </Panel>
+          </Page>
+        )}
 
-      {screen === "gallery" && (
-        <View style={{ gap: 12 }}>
-          <WbText role="title">Gallery</WbText>
-          <WbText role="caption">Live render of every component in every variant.</WbText>
-          <Panel>
-            <Gallery />
-          </Panel>
-          <WbButton variant="ghost" label="Back" onPress={() => send({ type: "BACK" })} />
-        </View>
-      )}
+        {screen === "gallery" && (
+          <Page title="Gallery" caption={`Live render of every ${doc.metadata.name} component in every variant.`} onBack={back}>
+            <Panel>
+              <subject.Gallery />
+            </Panel>
+          </Page>
+        )}
 
-      {screen === "flows" && (
-        <View style={{ gap: 12 }}>
-          <WbText role="title">Flows</WbText>
-          <Panel>
-            {inspected.flows.map((f) => (
-              <EntryRow
-                key={f.name}
-                title={f.name}
-                subtitle={`${f.screens} screens`}
-                value="play"
-                onPress={() => send({ type: "PLAY" })}
-              />
-            ))}
-          </Panel>
-          <WbButton variant="ghost" label="Back" onPress={() => send({ type: "BACK" })} />
-        </View>
-      )}
+        {screen === "flows" && (
+          <Page title="Flows" caption={doc.metadata.name} onBack={back}>
+            <Panel>
+              {doc.flows.map((f) => (
+                <EntryRow
+                  key={f.name}
+                  title={f.name}
+                  subtitle={flowDetail(f)}
+                  value="play"
+                  onPress={() => {
+                    setFlowName(f.name);
+                    send({ type: "PLAY" });
+                  }}
+                />
+              ))}
+            </Panel>
+          </Page>
+        )}
 
-      {screen === "player" && (
-        <View style={{ gap: 12 }}>
-          <WbText role="title">Flow player</WbText>
-          <WbText role="caption">DeleteAccount, running live from its generated statechart.</WbText>
-          <Panel>
-            <DeleteAccountFlow />
-          </Panel>
-          <WbButton variant="ghost" label="Back" onPress={() => send({ type: "BACK" })} />
-        </View>
-      )}
+        {screen === "player" && (
+          <Page title="Flow player" caption={flow && `${flow.name}, running live from its generated statechart.`} onBack={back}>
+            <Panel>{Flow ? <Flow /> : <WbState glyph="∅" title="No flows" description={`${doc.metadata.name} has no flows.`} />}</Panel>
+          </Page>
+        )}
 
-      {screen === "checks" && (
-        <View style={{ gap: 12 }}>
-          <WbText role="title">Checks</WbText>
-          <Panel>
-            <WbState
-              glyph="✓"
-              title="Document is valid"
-              description="Schema shape, token references, defaults, and flow rails all pass. Run `pnpm ds check` to reproduce."
-            />
-          </Panel>
-          <WbButton variant="ghost" label="Back" onPress={() => send({ type: "BACK" })} />
-        </View>
-      )}
-    </ScrollView>
+        {screen === "checks" && (
+          <Page title="Checks" onBack={back}>
+            <Panel>
+              <CheckResult status={status} />
+            </Panel>
+          </Page>
+        )}
+      </ScrollView>
+      {status && <BuildStatusOverlay status={status} />}
+    </View>
   );
 }

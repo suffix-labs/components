@@ -31,5 +31,4 @@ export { DocEditor } from "./components/DocEditor";
 export type { DocEditorProps } from "./components/DocEditor";
 
 export { workbenchFlowMachine, WorkbenchFlow, workbenchFlowMatches, WorkbenchOverviewScreen, WorkbenchTokensScreen, WorkbenchComponentsScreen, WorkbenchGalleryScreen, WorkbenchFlowsScreen, WorkbenchPlayerScreen, WorkbenchChecksScreen, WorkbenchConfirmSheetScreen } from "./flows/Workbench";
-export type { WorkbenchFlowState } from "./flows/Workbench";
-export type { WorkbenchOverviewScreenProps, WorkbenchTokensScreenProps, WorkbenchComponentsScreenProps, WorkbenchGalleryScreenProps, WorkbenchFlowsScreenProps, WorkbenchPlayerScreenProps, WorkbenchChecksScreenProps, WorkbenchConfirmSheetScreenProps } from "./flows/Workbench";
+export type { WorkbenchFlowState, WorkbenchOverviewScreenProps, WorkbenchTokensScreenProps, WorkbenchComponentsScreenProps, WorkbenchGalleryScreenProps, WorkbenchFlowsScreenProps, WorkbenchPlayerScreenProps, WorkbenchChecksScreenProps, WorkbenchConfirmSheetScreenProps } from "./flows/Workbench";

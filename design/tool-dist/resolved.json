@@ -1,0 +1,691 @@
+{
+  "metadata": {
+    "name": "Workbench",
+    "description": "The generator's own UI, defined in the generator's own format. The workbench app (examples/gallery) is built exclusively from this document's generated package: the tool is its own first customer.",
+    "version": "0.1.0",
+    "packageName": "@workbench/design-system"
+  },
+  "colors": [
+    {
+      "name": "accent",
+      "light": "#4F46E5",
+      "dark": "#818CF8"
+    },
+    {
+      "name": "onAccent",
+      "light": "#FFFFFF",
+      "dark": "#111827"
+    },
+    {
+      "name": "accentSoft",
+      "light": "#EEF2FF",
+      "dark": "#1E1B4B"
+    },
+    {
+      "name": "ink",
+      "light": "#111827",
+      "dark": "#F9FAFB"
+    },
+    {
+      "name": "inkSoft",
+      "light": "#4B5563",
+      "dark": "#9CA3AF"
+    },
+    {
+      "name": "muted",
+      "light": "#9CA3AF",
+      "dark": "#6B7280"
+    },
+    {
+      "name": "bg",
+      "light": "#F9FAFB",
+      "dark": "#09090B"
+    },
+    {
+      "name": "panel",
+      "light": "#FFFFFF",
+      "dark": "#18181B"
+    },
+    {
+      "name": "panelRaised",
+      "light": "#F3F4F6",
+      "dark": "#27272A"
+    },
+    {
+      "name": "hairline",
+      "light": "#E5E7EB",
+      "dark": "#27272A"
+    },
+    {
+      "name": "ok",
+      "light": "#059669",
+      "dark": "#34D399"
+    },
+    {
+      "name": "bad",
+      "light": "#DC2626",
+      "dark": "#F87171"
+    }
+  ],
+  "spacing": [
+    {
+      "name": "xxs",
+      "value": 2
+    },
+    {
+      "name": "xs",
+      "value": 4
+    },
+    {
+      "name": "sm",
+      "value": 8
+    },
+    {
+      "name": "md",
+      "value": 12
+    },
+    {
+      "name": "lg",
+      "value": 16
+    },
+    {
+      "name": "xl",
+      "value": 24
+    }
+  ],
+  "radius": [
+    {
+      "name": "control",
+      "value": 8
+    },
+    {
+      "name": "panel",
+      "value": 12
+    }
+  ],
+  "typography": [
+    {
+      "name": "caption",
+      "fontSize": 12,
+      "fontWeight": "500"
+    },
+    {
+      "name": "body",
+      "fontSize": 14,
+      "fontWeight": "400"
+    },
+    {
+      "name": "label",
+      "fontSize": 13,
+      "fontWeight": "600"
+    },
+    {
+      "name": "mono",
+      "fontSize": 13,
+      "fontWeight": "400",
+      "fontFamily": "monospace"
+    },
+    {
+      "name": "title",
+      "fontSize": 17,
+      "fontWeight": "700"
+    },
+    {
+      "name": "headline",
+      "fontSize": 22,
+      "fontWeight": "800"
+    }
+  ],
+  "components": [
+    {
+      "archetype": "text",
+      "name": "WbText",
+      "description": "Workbench text roles.",
+      "defaultRole": "body",
+      "roles": {
+        "headline": {
+          "typography": "headline",
+          "color": "ink"
+        },
+        "title": {
+          "typography": "title",
+          "color": "ink"
+        },
+        "label": {
+          "typography": "label",
+          "color": "inkSoft"
+        },
+        "body": {
+          "typography": "body",
+          "color": "ink"
+        },
+        "caption": {
+          "typography": "caption",
+          "color": "muted"
+        },
+        "mono": {
+          "typography": "mono",
+          "color": "inkSoft"
+        },
+        "ok": {
+          "typography": "label",
+          "color": "ok"
+        },
+        "bad": {
+          "typography": "label",
+          "color": "bad"
+        }
+      }
+    },
+    {
+      "archetype": "button",
+      "name": "WbButton",
+      "description": "Workbench actions.",
+      "defaultVariant": "primary",
+      "variants": {
+        "primary": {
+          "kind": "filled",
+          "background": "accent",
+          "foreground": "onAccent",
+          "typography": "label",
+          "radius": "control",
+          "paddingHorizontal": "lg",
+          "paddingVertical": "sm"
+        },
+        "soft": {
+          "kind": "filled",
+          "background": "accentSoft",
+          "foreground": "accent",
+          "typography": "label",
+          "radius": "control",
+          "paddingHorizontal": "lg",
+          "paddingVertical": "sm"
+        },
+        "ghost": {
+          "kind": "text",
+          "foreground": "accent",
+          "typography": "label"
+        }
+      }
+    },
+    {
+      "archetype": "surface",
+      "name": "Panel",
+      "description": "Workbench containers.",
+      "defaultVariant": "panel",
+      "variants": {
+        "panel": {
+          "background": "panel",
+          "radius": "panel",
+          "padding": "lg",
+          "gap": "sm",
+          "borderColor": "hairline",
+          "borderWidth": 1
+        },
+        "raised": {
+          "background": "panelRaised",
+          "radius": "panel",
+          "padding": "lg",
+          "gap": "sm"
+        },
+        "bar": {
+          "background": "panel",
+          "padding": "md",
+          "gap": "sm",
+          "direction": "row",
+          "borderColor": "hairline",
+          "borderWidth": 1,
+          "radius": "panel"
+        }
+      }
+    },
+    {
+      "archetype": "listRow",
+      "name": "EntryRow",
+      "description": "A token, component, or flow entry: name left, value right.",
+      "style": {
+        "titleTypography": "label",
+        "titleColor": "ink",
+        "subtitleTypography": "caption",
+        "subtitleColor": "muted",
+        "valueTypography": "mono",
+        "valueColor": "inkSoft",
+        "deltaTypography": "caption",
+        "posColor": "ok",
+        "negColor": "bad",
+        "paddingVertical": "sm",
+        "separatorColor": "hairline",
+        "gap": "md"
+      }
+    },
+    {
+      "archetype": "input",
+      "name": "WbInput",
+      "description": "Search and doc-path entry.",
+      "style": {
+        "labelTypography": "label",
+        "labelColor": "inkSoft",
+        "valueTypography": "body",
+        "valueColor": "ink",
+        "placeholderColor": "muted",
+        "helperTypography": "caption",
+        "helperColor": "muted",
+        "errorColor": "bad",
+        "background": "panel",
+        "borderColor": "hairline",
+        "focusBorderColor": "accent",
+        "radius": "control",
+        "padding": "md",
+        "gap": "xs"
+      }
+    },
+    {
+      "archetype": "segmented",
+      "name": "WbTabs",
+      "description": "Workbench section switcher.",
+      "style": {
+        "typography": "label",
+        "color": "inkSoft",
+        "selectedColor": "ink",
+        "background": "panelRaised",
+        "selectedBackground": "panel",
+        "radius": "control",
+        "padding": "xxs",
+        "gap": "xxs"
+      }
+    },
+    {
+      "archetype": "stateView",
+      "name": "WbState",
+      "description": "Empty / success / failure blocks for check results.",
+      "style": {
+        "titleTypography": "title",
+        "titleColor": "ink",
+        "descriptionTypography": "body",
+        "descriptionColor": "inkSoft",
+        "glyphBackground": "accentSoft",
+        "glyphColor": "accent",
+        "gap": "sm",
+        "paddingVertical": "xl"
+      }
+    },
+    {
+      "archetype": "sheet",
+      "name": "WbSheet",
+      "description": "Workbench bottom sheet for confirms and pickers.",
+      "style": {
+        "background": "panel",
+        "scrimColor": "ink",
+        "handleColor": "hairline",
+        "titleTypography": "title",
+        "titleColor": "ink",
+        "radius": "panel",
+        "padding": "lg",
+        "gap": "sm"
+      }
+    },
+    {
+      "archetype": "chart",
+      "name": "WbChart",
+      "description": "Sparkline for token/metric previews.",
+      "style": {
+        "lineColor": "accent",
+        "posColor": "ok",
+        "negColor": "bad",
+        "baselineColor": "hairline",
+        "background": "panelRaised",
+        "radius": "control",
+        "padding": "sm",
+        "height": 48
+      }
+    },
+    {
+      "archetype": "custom",
+      "name": "DocEditor",
+      "description": "Hand-rolled JSON source editor pane for the workbench; the tool app injects a real editor, previews show the placeholder.",
+      "props": {
+        "source": "string",
+        "readOnly": "boolean",
+        "onChange": "eventString"
+      },
+      "placeholderHeight": 140
+    }
+  ],
+  "flows": [
+    {
+      "name": "Workbench",
+      "description": "The tool's own navigation, as a statechart: browse tokens, components, and flows of the loaded design system, and read check results.",
+      "initial": "overview",
+      "screens": {
+        "overview": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "headline",
+              "text": "Design system"
+            },
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "caption",
+              "text": "Everything on this screen is generated from the source document."
+            },
+            {
+              "kind": "segmented",
+              "component": "WbTabs",
+              "options": [
+                "Starter",
+                "This tool"
+              ],
+              "selected": "Starter"
+            },
+            {
+              "kind": "surface",
+              "component": "Panel",
+              "children": [
+                {
+                  "kind": "text",
+                  "component": "WbText",
+                  "role": "title",
+                  "text": "Starter Design System"
+                },
+                {
+                  "kind": "text",
+                  "component": "WbText",
+                  "role": "caption",
+                  "text": "design/system.json"
+                },
+                {
+                  "kind": "button",
+                  "component": "WbButton",
+                  "label": "Tokens",
+                  "event": "TOKENS"
+                },
+                {
+                  "kind": "button",
+                  "component": "WbButton",
+                  "variant": "soft",
+                  "label": "Components",
+                  "event": "COMPONENTS"
+                },
+                {
+                  "kind": "button",
+                  "component": "WbButton",
+                  "variant": "soft",
+                  "label": "Flows",
+                  "event": "FLOWS"
+                },
+                {
+                  "kind": "button",
+                  "component": "WbButton",
+                  "variant": "ghost",
+                  "label": "Checks",
+                  "event": "CHECKS"
+                },
+                {
+                  "kind": "button",
+                  "component": "WbButton",
+                  "variant": "ghost",
+                  "label": "Sheet demo",
+                  "event": "SHEET"
+                }
+              ]
+            }
+          ],
+          "on": {
+            "TOKENS": "tokens",
+            "COMPONENTS": "components",
+            "FLOWS": "flows",
+            "CHECKS": "checks",
+            "SHEET": "confirmSheet"
+          }
+        },
+        "tokens": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Tokens"
+            },
+            {
+              "kind": "chart",
+              "component": "WbChart",
+              "data": [
+                3,
+                4,
+                3.5,
+                5,
+                4.5,
+                6,
+                5.5,
+                7
+              ],
+              "tinted": true
+            },
+            {
+              "kind": "segmented",
+              "component": "WbTabs",
+              "options": [
+                "Colors",
+                "Spacing",
+                "Radius",
+                "Type"
+              ],
+              "selected": "Colors"
+            },
+            {
+              "kind": "input",
+              "component": "WbInput",
+              "placeholder": "Filter tokens"
+            },
+            {
+              "kind": "row",
+              "component": "EntryRow",
+              "title": "accent",
+              "value": "#4F46E5"
+            },
+            {
+              "kind": "row",
+              "component": "EntryRow",
+              "title": "ink",
+              "value": "#111827"
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "overview"
+          }
+        },
+        "components": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Components"
+            },
+            {
+              "kind": "row",
+              "component": "EntryRow",
+              "title": "Button",
+              "subtitle": "button",
+              "value": "3 variants",
+              "event": "OPEN_GALLERY"
+            },
+            {
+              "kind": "row",
+              "component": "EntryRow",
+              "title": "AppText",
+              "subtitle": "text",
+              "value": "8 roles",
+              "event": "OPEN_GALLERY"
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "overview",
+            "OPEN_GALLERY": "gallery"
+          }
+        },
+        "gallery": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Gallery"
+            },
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "caption",
+              "text": "Live render of every component in every variant."
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "components"
+          }
+        },
+        "flows": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Flows"
+            },
+            {
+              "kind": "row",
+              "component": "EntryRow",
+              "title": "DeleteAccount",
+              "subtitle": "3 screens",
+              "value": "play",
+              "event": "PLAY"
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "overview",
+            "PLAY": "player"
+          }
+        },
+        "player": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Flow player"
+            },
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "caption",
+              "text": "The selected flow runs here as a playable wireframe."
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "flows"
+          }
+        },
+        "checks": {
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Checks"
+            },
+            {
+              "kind": "custom",
+              "component": "DocEditor",
+              "props": {
+                "source": "design/system.json",
+                "readOnly": true
+              }
+            },
+            {
+              "kind": "state",
+              "component": "WbState",
+              "glyph": "✓",
+              "title": "Document is valid",
+              "description": "Schema shape, token references, defaults, and flow rails all pass."
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "variant": "ghost",
+              "label": "Back",
+              "event": "BACK"
+            }
+          ],
+          "on": {
+            "BACK": "overview"
+          }
+        },
+        "confirmSheet": {
+          "description": "Demo of a sheet-presented screen.",
+          "presentation": "sheet",
+          "sheetComponent": "WbSheet",
+          "elements": [
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "title",
+              "text": "Sheets work"
+            },
+            {
+              "kind": "text",
+              "component": "WbText",
+              "role": "caption",
+              "text": "This screen is presented as a bottom sheet by the player."
+            },
+            {
+              "kind": "button",
+              "component": "WbButton",
+              "label": "Close",
+              "event": "CLOSE"
+            }
+          ],
+          "on": {
+            "CLOSE": "overview"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -83,7 +83,7 @@ export type WorkbenchFlowState = "overview" | "tokens" | "components" | "gallery
 
 /** Type-safe wrapper around `state.matches` for the Workbench flow. */
 export function workbenchFlowMatches(
-  state: { matches: (value: string) => boolean },
+  state: { matches: (value: WorkbenchFlowState) => boolean },
   name: WorkbenchFlowState
 ): boolean {
   return state.matches(name);
@@ -111,6 +111,10 @@ export function WorkbenchOverviewScreen({ onTokens, onComponents, onFlows, onChe
     <View style={styles.screen}>
       <WbText role="headline">Design system</WbText>
       <WbText role="caption">Everything on this screen is generated from the source document.</WbText>
+      <WbTabs
+        options={["Starter","This tool"]}
+        value="Starter"
+      />
       <Panel>
         <WbText role="title">Starter Design System</WbText>
         <WbText role="caption">design/system.json</WbText>
@@ -403,6 +407,7 @@ export function WorkbenchFlow() {
 
 const styles = StyleSheet.create({
   content: { gap: 12, padding: 24, paddingBottom: 64 },
+  listEmpty: { color: "#6E6E78", fontStyle: "italic", paddingVertical: 16, textAlign: "center" },
   screen: { gap: 12 },
   screenLabel: {
     fontSize: 12,

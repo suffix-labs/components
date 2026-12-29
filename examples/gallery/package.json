@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@components/preview": "workspace:*",
     "@expo/ui": "~58.1.2",
     "@starter/design-system": "link:../../design/dist",
     "@xstate/react": "^6.1.0",
