@@ -1,0 +1,27 @@
+{
+  "name": "@components/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "components-mcp": "./dist/server.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "check": "tsc --noEmit",
+    "test": "pnpm build && vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@components/cli": "workspace:*",
+    "@components/compiler": "workspace:*",
+    "@components/copy": "workspace:*",
+    "@components/kit": "workspace:*",
+    "@components/schema": "workspace:*",
+    "@components/screens": "workspace:*",
+    "@components/validator": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "typescript": "^5.9.0",
+    "zod": "^4.0.0"
+  }
+}

@@ -102,6 +102,16 @@ source is `design/system.json`; TypeScript default-export sources also work.
   *behavior* cannot be expressed by any archetype, declare it as `custom`
   rather than bending a primitive out of shape.
 
+## MCP server
+
+`packages/mcp` exposes this workspace as MCP tools (registered in `.mcp.json`).
+When the `components` server is connected, start with `get_workspace`. It uses
+the same validator, compiler and kit code as `pnpm ds`, so results match.
+
+When changing it: stdout is the protocol, so never log there. TS sources load
+in a forked worker because Node would cache them across edits. A new `ds`
+capability needs a matching tool and a case in `packages/mcp/src/server.test.ts`.
+
 ## Working on the generator itself
 
 - `packages/schema`: model + `starterDesignSystem()`. Keep names strict and

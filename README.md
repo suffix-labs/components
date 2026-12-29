@@ -74,6 +74,7 @@ packages/schema       Zod model + starter document
 packages/validator    Schema parse + cross-reference rules with LLM-readable errors
 packages/compiler     Valid source -> generated RN package files (incl. Gallery)
 packages/cli          `ds init|check|build|kit|copy`
+packages/mcp          MCP server exposing the whole loop to LLM agents
 packages/kit          Extract host component contracts from TypeScript
 packages/preview      Kit-agnostic scenario preview and action log
 scripts/designer.mjs  One-command doctor, generation, watch and Expo lifecycle
@@ -85,6 +86,34 @@ examples/demo         Realistic settings-screen app consuming the package
 
 All example apps run on iOS, Android, and web (`react-native-web`) from one
 codebase. New to the repo as a designer? Start with [the designer guide](docs/DESIGNER.md).
+
+## MCP server
+
+Agents can use the workspace through MCP instead of learning the CLI. Clients
+that read `.mcp.json` find it when opened in this repo. For any other client,
+register a stdio server with an absolute path:
+
+```json
+{ "mcpServers": { "components": { "command": "node", "args": ["/path/to/components/scripts/mcp.mjs"] } } }
+```
+
+Run `pnpm install --frozen-lockfile` once first. The launcher rebuilds the
+server on each start. Add `"env": { "DESIGN_KIT_PATH": "..." }` if the preview
+needs it.
+
+| Task | Tools |
+|------|-------|
+| Orient | `get_workspace`, `get_guide`, `get_schema` |
+| Design | `get_design`, `init_design`, `edit_design`, `check_design`, `build_design` |
+| Release | `diff_design`, `release_design` |
+| Kit | `list_components`, `get_component`, `extract_kit` |
+| Copy | `check_copy` |
+| Review | `list_scenarios`, `start_preview`, `preview_status`, `stop_preview`, `run_doctor` |
+| Host screens | `generate_screens` |
+
+Writes stay inside the workspace, and a build only replaces a directory that an
+earlier build created. TypeScript sources are executed when loaded, as with
+`pnpm ds`, so only open sources you trust.
 
 ## Commands
 
