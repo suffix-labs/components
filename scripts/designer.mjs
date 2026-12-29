@@ -5,6 +5,8 @@
  * `pnpm design [--port <n>]` — resolve config, doctor, build, watch, Expo preview.
  * `pnpm design:doctor` / `--check`  — verify setup only, no server.
  * `--build`                         — one validated build, no server or watcher.
+ * `pnpm design:self` / `--self`     — the same loop for the tool's own UI: the
+ *                                     workbench, its source and the generator.
  *
  * Config: design.config.json at repo root
  * {
@@ -39,7 +41,7 @@ import {
 } from "node:fs";
 import { watch } from "node:fs/promises";
 import { createServer } from "node:net";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -52,6 +54,8 @@ export const CLI_JS = join(ROOT, "packages/cli/dist/cli.js");
 export const DEBOUNCE_MS = 400;
 export const STATUS_FILENAME = "design-status.json";
 export const DEFAULT_PORT = 8081;
+/** Differs from DEFAULT_PORT so both previews can run at once. */
+export const SELF_PORT = 8082;
 
 // ─── pretty helpers ───────────────────────────────────────────────────────────
 
@@ -125,6 +129,24 @@ export function loadConfig(configFile = CONFIG_FILE, env = process.env) {
         ? abs(kitPath)
         : null,
     statusFile: join(abs(preview), "public", STATUS_FILENAME),
+  };
+}
+
+/**
+ * The tool developing itself: the workbench app, generated from its own design
+ * source, inspecting the starter system. Generator changes count as source
+ * changes, because they change both outputs.
+ */
+export function selfConfig(root = ROOT) {
+  const at = (p) => join(root, p);
+  return {
+    source: at("design/tool.json"),
+    out: at("design/tool-dist"),
+    preview: at("examples/gallery"),
+    kitPath: null,
+    statusFile: at(`examples/gallery/public/${STATUS_FILENAME}`),
+    also: [{ source: at("design/system.json"), out: at("design/dist") }],
+    generatorDirs: ["schema", "validator", "compiler", "copy", "kit", "screens", "cli"].map((p) => at(`packages/${p}/src`)),
   };
 }
 
@@ -315,14 +337,30 @@ export function isPortFree(port) {
  * This is cheap (~2–4 s) and ensures the launcher always uses an up-to-date CLI.
  */
 export async function rebuildCli(root = ROOT) {
+  return (await rebuildGenerator(root)).ok;
+}
+
+/** Same build, keeping the compiler output so a live preview can show it. */
+export async function rebuildGenerator(root = ROOT) {
   log(T.build, "Rebuilding CLI…");
-  const code = await runPnpm(["--filter", "@components/cli", "build"], root);
+  const start = Date.now();
+  const { code, output } = await new Promise((res) => {
+    let output = "";
+    const p = spawn("pnpm", ["--filter", "@components/cli", "build"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    p.stdout.on("data", (d) => { output += d; process.stdout.write(d); });
+    p.stderr.on("data", (d) => { output += d; process.stderr.write(d); });
+    p.on("close", (code) => res({ code, output }));
+    p.on("error", (e) => res({ code: 1, output: e.message }));
+  });
   if (code !== 0) {
     log(T.err, "CLI build failed. Run: pnpm --filter @components/cli build");
-    return false;
+    const plain = output.replace(/\x1b\[[0-9;]*m/g, "");
+    // Lead with the compiler's message: the preview banner shows the first line.
+    const at = plain.search(/^.*\bERROR\b/m);
+    return { ok: false, error: `The generator does not compile.\n${plain.slice(Math.max(at, 0)).trim()}`, durationMs: Date.now() - start };
   }
   log(T.ok, "CLI ready.");
-  return true;
+  return { ok: true, durationMs: Date.now() - start };
 }
 
 /**
@@ -479,6 +517,20 @@ export async function buildAtomically(cfg, cliJs = CLI_JS) {
   return { ok: true, durationMs: Date.now() - start };
 }
 
+/** Build the main target, then any others that belong to it. Stops at the first failure. */
+export async function buildAll(cfg, cliJs = CLI_JS) {
+  let durationMs = 0;
+  for (const target of [cfg, ...(cfg.also ?? [])]) {
+    const result = await buildAtomically({ ...cfg, source: target.source, out: target.out }, cliJs);
+    durationMs += result.durationMs;
+    if (!result.ok) {
+      const error = cfg.also ? `${basename(target.source)}: ${result.error}` : result.error;
+      return { ok: false, error, durationMs };
+    }
+  }
+  return { ok: true, durationMs };
+}
+
 function runNode(args, cwd) {
   return new Promise((res) => {
     let stderr = "";
@@ -588,12 +640,26 @@ export function shouldTrigger(filename, outDir, watchDir) {
 }
 
 /**
+ * What a change to `filename` in `dir` requires: "generator", "design" or null.
+ * With generatorDirs (self mode) only the exact sources count inside design/,
+ * so editing an unrelated design does not rebuild the workbench.
+ */
+export function changeKind(cfg, dir, filename) {
+  if (!shouldTrigger(filename, cfg.out, dir)) return null;
+  if (!cfg.generatorDirs) return "design";
+  if (cfg.generatorDirs.includes(dir)) return /\.test\.tsx?$/.test(filename) ? null : "generator";
+  const file = join(dir, filename);
+  return [cfg, ...(cfg.also ?? [])].some((t) => t.source === file) ? "design" : null;
+}
+
+/**
  * Watch source dir (and optionally kitPath dir) for changes.
  * Debounces at DEBOUNCE_MS and serializes builds (queues one pending).
  */
 export async function startWatch(cfg, onBuildStart, onBuild) {
   const dirsToWatch = new Set();
   dirsToWatch.add(dirname(cfg.source));
+  for (const dir of cfg.generatorDirs ?? []) dirsToWatch.add(dir);
   if (cfg.kitPath && existsSync(cfg.kitPath)) {
     const stat = statSync(cfg.kitPath);
     dirsToWatch.add(stat.isDirectory() ? cfg.kitPath : dirname(cfg.kitPath));
@@ -602,6 +668,7 @@ export async function startWatch(cfg, onBuildStart, onBuild) {
   let debounceTimer = null;
   let building = false;
   let pendingBuild = false;
+  let generatorStale = false;
 
   async function triggerBuild() {
     if (building) { pendingBuild = true; return; }
@@ -609,8 +676,16 @@ export async function startWatch(cfg, onBuildStart, onBuild) {
     pendingBuild = false;
     onBuildStart();
     try {
-      const result = await buildAtomically(cfg);
-      onBuild(result);
+      if (generatorStale) {
+        generatorStale = false;
+        const generator = await rebuildGenerator();
+        if (!generator.ok) {
+          generatorStale = true; // no usable CLI until this compiles
+          onBuild(generator);
+          return;
+        }
+      }
+      onBuild(await buildAll(cfg));
     } finally {
       building = false;
       if (pendingBuild) { pendingBuild = false; triggerBuild(); }
@@ -623,7 +698,9 @@ export async function startWatch(cfg, onBuildStart, onBuild) {
       try {
         const watcher = watch(dir, { recursive: true });
         for await (const event of watcher) {
-          if (shouldTrigger(event.filename, cfg.out, dir)) {
+          const kind = changeKind(cfg, dir, event.filename);
+          if (kind) {
+            if (kind === "generator") generatorStale = true;
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(triggerBuild, DEBOUNCE_MS);
           }
@@ -662,6 +739,7 @@ async function main() {
       check:  { type: "boolean" },
       doctor: { type: "boolean" },
       build:  { type: "boolean" },
+      self:   { type: "boolean" },
       port:   { type: "string", short: "p" },
       help:   { type: "boolean", short: "h" },
     },
@@ -672,6 +750,7 @@ async function main() {
   if (flags.help) {
     console.log(`
 pnpm design [--port <n>]  Build, watch, and serve the design preview.
+pnpm design:self          The same loop for the tool's own UI (default port ${SELF_PORT}).
 pnpm design:doctor        Check prerequisites and config; exit 0/1.
   --check / --doctor      Same as design:doctor (non-interactive).
   --build                 Build the configured source once and exit 0/1.
@@ -683,7 +762,7 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
   const CHECK_ONLY = !!(flags.check || flags.doctor);
 
   // Parse and validate port
-  let port = DEFAULT_PORT;
+  let port = flags.self ? SELF_PORT : DEFAULT_PORT;
   if (flags.port !== undefined) {
     const n = Number(flags.port);
     if (!Number.isInteger(n) || n < 1 || n > 65535) {
@@ -695,7 +774,10 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
 
   console.log(`\n${c.bold}${c.cyan}◆ designer${c.reset}  design system builder + preview\n`);
 
-  const cfg = loadConfig();
+  const cfg = flags.self ? selfConfig() : loadConfig();
+  // Lets a client tell which preview it reached on a port.
+  const target = flags.self ? "self" : "design";
+  const publish = (payload) => writeStatus(cfg.statusFile, { target, ...payload });
   const { ok: doctorOk } = await doctorChecks(cfg);
 
   if (CHECK_ONLY) {
@@ -723,10 +805,9 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
   if (!(await rebuildCli())) process.exit(1);
 
   if (flags.build) {
-    writeStatus(cfg.statusFile, { state: "building" });
-    const result = await buildAtomically(cfg);
-    writeStatus(
-      cfg.statusFile,
+    publish({ state: "building" });
+    const result = await buildAll(cfg);
+    publish(
       result.ok
         ? { state: "ok", durationMs: result.durationMs }
         : { state: "error", error: result.error, durationMs: result.durationMs },
@@ -748,9 +829,8 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
   process.on("SIGTERM", () => cleanup("SIGTERM"));
 
   // Initial build
-  const initResult = await buildAtomically(cfg);
-  writeStatus(
-    cfg.statusFile,
+  const initResult = await buildAll(cfg);
+  publish(
     initResult.ok
       ? { state: "ok", durationMs: initResult.durationMs }
       : { state: "error", error: initResult.error, durationMs: initResult.durationMs },
@@ -778,12 +858,11 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
   await startWatch(
     cfg,
     () => {
-      writeStatus(cfg.statusFile, { state: "building" });
+      publish({ state: "building" });
       log(T.build, "Change detected, rebuilding…");
     },
     (result) => {
-      writeStatus(
-        cfg.statusFile,
+      publish(
         result.ok
           ? { state: "ok", durationMs: result.durationMs }
           : { state: "error", error: result.error, durationMs: result.durationMs },

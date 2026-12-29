@@ -14,9 +14,10 @@
     "test": "pnpm -r --sort --if-present test && pnpm test:designer",
     "clean": "pnpm -r --sort --if-present clean",
     "ds": "pnpm --silent --filter @components/cli build && node packages/cli/dist/cli.js",
-    "preview": "pnpm ds build && pnpm --filter gallery exec expo start --go",
+    "preview": "pnpm design:self --build && pnpm --filter gallery exec expo start --go",
     "preview:demo": "pnpm ds build && pnpm --filter demo exec expo start --go",
     "design": "node scripts/designer.mjs",
+    "design:self": "node scripts/designer.mjs --self",
     "design:doctor": "node scripts/designer.mjs --check",
     "test:designer": "vitest run scripts/designer.test.mjs"
   },

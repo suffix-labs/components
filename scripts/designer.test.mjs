@@ -27,6 +27,9 @@ import { tmpdir } from "node:os";
 
 import {
   loadConfig,
+  buildAll,
+  changeKind,
+  selfConfig,
   writeStatus,
   buildAtomically,
   doctorChecks,
@@ -634,5 +637,50 @@ describe("ensurePreviewDeps", () => {
     const runner = fakeRunner({ exitCode: 0, writeExpo: true });
     const result = await ensurePreviewDeps(root, runner);
     expect(result).toBe(true);
+  });
+});
+
+describe("self mode", () => {
+  const root = "/repo";
+  const cfg = selfConfig(root);
+
+  it("points at files that exist in this repo", () => {
+    const real = selfConfig();
+    for (const path of [real.source, real.preview, ...real.also.map((t) => t.source), ...real.generatorDirs]) {
+      expect(existsSync(path), path).toBe(true);
+    }
+    expect(validateOutDir(real)).toBeNull();
+  });
+
+  it("rebuilds for its own sources and the generator, and nothing else", () => {
+    const kind = (dir, file) => changeKind(cfg, `${root}/${dir}`, file);
+    expect(kind("design", "tool.json")).toBe("design");
+    expect(kind("design", "system.json")).toBe("design");
+    expect(kind("design", "send-message.ts")).toBeNull();
+    expect(kind("design", "tool-dist/src/index.ts")).toBeNull();
+    expect(kind("design", "dist/resolved.json")).toBeNull();
+    expect(kind("packages/compiler/src", "index.ts")).toBe("generator");
+    expect(kind("packages/compiler/src", "index.test.ts")).toBeNull();
+  });
+
+  it("keeps the normal loop's behaviour for a configured design", () => {
+    const design = { source: "/repo/design/a.ts", out: "/repo/out" };
+    expect(changeKind(design, "/repo/design", "shared/part.ts")).toBe("design");
+  });
+
+  it("builds every target and names the one that failed", async () => {
+    const dir = mkdtempSync(join(process.env.JCODE_SCRATCH_DIR ?? tmpdir(), "self-"));
+    try {
+      const cli = join(dir, "cli.mjs");
+      writeFileSync(cli, `import{mkdirSync,writeFileSync}from"node:fs";const[,,,src,,out]=process.argv;if(src.includes("bad")){console.error("nope");process.exit(1)}mkdirSync(out,{recursive:true});writeFileSync(out+"/x",src);`);
+      const run = (second) => buildAll({ source: "/a.json", out: join(dir, "a"), preview: dir, kitPath: null, also: [{ source: second, out: join(dir, "b") }] }, cli);
+      expect((await run("/b.json")).ok).toBe(true);
+      expect(readFileSync(join(dir, "b/x"), "utf8")).toBe("/b.json");
+      const failed = await run("/bad.json");
+      expect(failed).toMatchObject({ ok: false, error: "bad.json: nope" });
+      expect(readFileSync(join(dir, "b/x"), "utf8")).toBe("/b.json");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
