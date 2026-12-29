@@ -84,7 +84,7 @@ export function generateScenariosModule(screens: NonNullable<DesignSystem["scree
     `  screen: string;\n` +
     `  scenario: string;\n` +
     `  state: string;\n` +
-    `  model: Record<string, string | number | boolean>;\n` +
+    `  model: Record<string, string | number | boolean | string[] | Record<string, string | number | boolean>[]>;\n` +
     `};\n\n` +
     `export const scenarios: ScenarioEntry[] = [\n${rows.join("\n")}\n];\n`
   );

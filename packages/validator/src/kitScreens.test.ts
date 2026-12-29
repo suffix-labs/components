@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { validateDesignSystem } from "./index";
 import { validateKitScreens } from "./kitScreens";
 import type { KitManifest } from "@components/kit";
 import type { DesignSystem } from "@components/schema";
@@ -66,15 +67,41 @@ describe("typed row field expressions", () => {
       states: { ready: { root: { c: "Text", props: { children: {
         each: "rows", as: { c: "Value", props: { value: { item: "value" } } },
       } } } } },
-      // List fixtures are still scalar placeholders in the current scenario
-      // schema. This test targets expression typing, not list fixture support.
-      scenarios: { example: { state: "ready", model: { rows: "" } } },
+      scenarios: { example: { state: "ready", model: { rows: [] } } },
     } }), kit);
     if (valid) expect(issues).toEqual([]);
     else expect(issues).toContainEqual({
       path: "screens.Rows.states.ready.root.props.children.as.props.value",
       message: `Prop 'value' expects ${propType}, but row field 'value' is '${rowType}'. Use a matching row field or change the prop.`,
     });
+  });
+});
+
+describe("scenario list data", () => {
+  const check = (model: Record<string, unknown>) => {
+    const result = validateDesignSystem(ds({ Home: {
+      model: { rows: { list: { id: "string", done: "boolean" } }, tags: "string[]" }, actions: {},
+      states: { ready: { root: { c: "Text", props: { children: { each: "rows", as: { c: "Text", props: { children: { item: "id" } } } } } } } },
+      scenarios: { a: { state: "ready", model } },
+    } } as DesignSystem["screens"]), KIT);
+    return result.ok ? [] : result.issues;
+  };
+  const at = "screens.Home.scenarios.a.model";
+
+  it("accepts rows, text arrays and empty lists", () => {
+    expect(check({ rows: [{ id: "1", done: false }], tags: ["x"] })).toEqual([]);
+    expect(check({ rows: [], tags: [] })).toEqual([]);
+  });
+
+  it.each([
+    ["a name instead of rows", { rows: "four", tags: [] }, `${at}.rows`, "expects an array of rows"],
+    ["a missing row field", { rows: [{ id: "1" }], tags: [] }, `${at}.rows[0].done`, "is missing 'done'"],
+    ["an unknown row field", { rows: [{ id: "1", done: true, x: 1 }], tags: [] }, `${at}.rows[0].x`, "unexpected field 'x'"],
+    ["a wrong row type", { rows: [{ id: 1, done: true }], tags: [] }, `${at}.rows[0].id`, "expects string, got number"],
+    ["text instead of rows", { rows: ["1"], tags: [] }, `${at}.rows[0]`, "must be an object"],
+    ["text for a text array", { rows: [], tags: "x" }, `${at}.tags`, "expects an array of text"],
+  ])("rejects %s", (_name, model, path, message) => {
+    expect(check(model)).toEqual([{ path, message: expect.stringContaining(message) }]);
   });
 });
 

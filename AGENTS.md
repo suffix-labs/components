@@ -202,7 +202,7 @@ literal unions (enum values), callback signatures, and children slots.
 
 A **kit screen** is a fully-typed, design-owned screen spec that references real host-app components from a kit manifest.
 
-- **Source model** (`packages/schema`): `KitScreenSpec` = `model` (field → `"string"|"number"|"boolean"`), `actions` (SCREAMING_SNAKE → `null|"string"`), `states` (name → `{root: KitScreenElement}`), `scenarios` (name → `{state, model}`). `KitScreenElement = {c, props?, children?}` where `c` is a component name from the kit.
+- **Source model** (`packages/schema`): `KitScreenSpec` = `model` (field → `"string"|"number"|"boolean"|"string[]"|{ list: { field: type } }`), `actions` (SCREAMING_SNAKE → `null|"string"`), `states` (name → `{root: KitScreenElement}`), `scenarios` (name → `{state, model}`, list fields as arrays of rows). `KitScreenElement = {c, props?, children?}` where `c` is a component name from the kit.
 - **Prop values**: plain scalars, `{bind: "field"}` (model binding), `{copy: "key", vars?}` (copy with interpolation), `{action: "NAME", withValue?}` (callback dispatch), `{each: "field", as: element}` (dynamic list), `{item: "field"}` (item field access), nested element or element array.
 - **Builder helpers** (`packages/schema/src/builder.ts`): `el(c, props, ...children)`, `copy(key, vars?)`, `bind(field)`, `act(action, withValue?)`, `each(field, as)`, `item(field)`.
 - **Copy**: optional `copy: Record<string,string>` on the DS with `{var}` interpolation, `copyRules` flags (`noEmDash`, `curlyApostrophes`). Standalone check: `ds copy check <files...> [--rules] [--fix]`.

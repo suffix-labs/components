@@ -826,9 +826,15 @@ export const kitScreenStateSchema = z.object({
   root: kitScreenElementSchema,
 });
 
+const kitScreenScalarSchema = z.union([z.string(), z.number(), z.boolean()]);
+
 export const kitScreenScenarioSchema = z.object({
   state: z.string().min(1),
-  model: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+  /** Example data. List fields take an array of rows, "string[]" fields an array of text. */
+  model: z.record(
+    z.string(),
+    z.union([kitScreenScalarSchema, z.array(z.string()), z.array(z.record(z.string(), kitScreenScalarSchema))]),
+  ),
 });
 
 export const kitScreenSpecSchema = z.object({

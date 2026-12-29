@@ -54,12 +54,17 @@ A builder in `packages/schema/src/builder.ts` style keeps this short
 4. `bind` names a model field; `item` is only inside `each`, names a row field, and must match the receiving primitive prop type. `each` produces elements and is accepted only on node props.
 5. `copy` keys exist; `{vars}` match the placeholders in the copy text and bind existing model fields; the copy passes `copyRules`. Copy cannot be used in place of a callback, boolean, number, enum, or style prop.
 6. Every action is used by at least one state; every used action is declared.
-7. Every state has a scenario; every scenario names a real state, supplies every declared scalar model field with the right type, and rejects undeclared fields.
+7. Every state has a scenario; every scenario names a real state, supplies every declared model field with the right type, and rejects undeclared fields. List fields take an array of rows, each with exactly the declared row fields. `[]` is an empty list.
 
-**Current limitation:** scenario values support only string, number, and boolean.
-Array/list models are emitted in screen contracts, but realistic array/list
-fixtures are not supported by the scenario schema yet. Do not treat a scalar
-placeholder for a list as a validated list preview.
+Write list data straight into the scenario:
+
+```ts
+model: { items: { list: { id: "string", title: "string" } }, tags: "string[]" },
+// in a scenario
+model: { items: [{ id: "1", title: "Milk" }, { id: "2", title: "Eggs" }], tags: ["food"] },
+```
+
+The preview's Sample data panel shows lists read-only. Edit them in the source.
 
 Copy interpolation replaces every occurrence of each placeholder. Quotes,
 backticks, newlines, backslashes, and `${...}` remain literal text, not generated

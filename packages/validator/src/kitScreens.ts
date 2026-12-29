@@ -61,6 +61,50 @@ function extractPlaceholders(text: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// Scenario rows for list fields
+// ---------------------------------------------------------------------------
+
+function validateScenarioRows(
+  field: string,
+  val: unknown,
+  rowFields: Record<string, string>,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  const known = Object.keys(rowFields);
+  if (!Array.isArray(val)) {
+    issues.push({
+      path,
+      message: `List field '${field}' expects an array of rows, got ${typeof val}. Write the rows in the scenario, each with: ${known.join(", ")}. Use [] for an empty list.`,
+    });
+    return;
+  }
+  val.forEach((row: unknown, i) => {
+    const rowPath = `${path}[${i}]`;
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      issues.push({ path: rowPath, message: `Row ${i} of '${field}' must be an object with: ${known.join(", ")}.` });
+      return;
+    }
+    const values = row as Record<string, unknown>;
+    for (const key of Object.keys(values)) {
+      if (!Object.hasOwn(rowFields, key)) {
+        issues.push({
+          path: `${rowPath}.${key}`,
+          message: `Row ${i} of '${field}' has unexpected field '${key}'. Known row fields: ${known.join(", ")}.`,
+        });
+      }
+    }
+    for (const [key, expected] of Object.entries(rowFields)) {
+      if (!Object.hasOwn(values, key)) {
+        issues.push({ path: `${rowPath}.${key}`, message: `Row ${i} of '${field}' is missing '${key}' (${expected}).` });
+      } else if (typeof values[key] !== expected) {
+        issues.push({ path: `${rowPath}.${key}`, message: `Row field '${key}' expects ${expected}, got ${typeof values[key]}.` });
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Main entry
 // ---------------------------------------------------------------------------
 
@@ -194,15 +238,23 @@ function validateSingleScreen(
         continue;
       }
       const val = scenario.model[field];
+      const fieldPath = `${scenPath}.model.${field}`;
       if (typeof fieldType === "object" && "list" in fieldType) {
-        // list field: scenario value should be a string (we don't require arrays here - scenarios use simplified model)
-        // Accept string as a placeholder
+        validateScenarioRows(field, val, fieldType.list, fieldPath, issues);
+      } else if (fieldType === "string[]") {
+        if (!Array.isArray(val)) {
+          issues.push({ path: fieldPath, message: `Field '${field}' expects an array of text, got ${typeof val}. Example: ["One", "Two"], or [] for none.` });
+        } else {
+          val.forEach((entry, i) => {
+            if (typeof entry !== "string") {
+              issues.push({ path: `${fieldPath}[${i}]`, message: `Field '${field}' expects text, got ${typeof entry}.` });
+            }
+          });
+        }
       } else {
         const expected = fieldType as string;
-        const actual = typeof val;
-        if (expected === "string[]") {
-          // Scenarios use simplified model - string is fine
-        } else if (expected !== actual) {
+        const actual = Array.isArray(val) ? "array" : typeof val;
+        if (expected !== actual) {
           issues.push({
             path: `${scenPath}.model.${field}`,
             message: `Field '${field}' expects ${expected}, got ${actual}.`,
