@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
   rmSync,
@@ -68,7 +69,7 @@ describe("preview adapter lifecycle", () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain("Missing kit export: Badge");
     expect(readFileSync(join(out, "index.ts"), "utf8")).toBe("last good");
-    expect(existsSync(`${out}.__building__`)).toBe(false);
+    expect(readdirSync(root).filter((f) => f.includes("__building__"))).toEqual([]);
   });
 
   it("launches real child with CI removed, localhost and configured port", async () => {
@@ -352,7 +353,7 @@ describe("buildAtomically", () => {
   it("does not leave stale __building__ dir on failure", async () => {
     const failCli = writeFakeCli(cliDir, { exitCode: 1, writeOutput: false });
     await buildAtomically(cfg(), failCli);
-    expect(existsSync(join(root, "out.__building__"))).toBe(false);
+    expect(readdirSync(root).filter((f) => f.includes("__building__"))).toEqual([]);
   });
 
   it("recovery: failed then successful build updates out", async () => {
@@ -429,6 +430,7 @@ describe("shouldTrigger", () => {
   it("returns false for files inside the __building__ tmp dir", () => {
     const parentWatch = "/repo/kits/sample";
     expect(shouldTrigger("generated.__building__/index.ts", outDir, parentWatch)).toBe(false);
+    expect(shouldTrigger("generated.4242.__building__/index.ts", outDir, parentWatch)).toBe(false);
   });
 
   it("returns true for a sibling of outDir that is NOT inside it", () => {

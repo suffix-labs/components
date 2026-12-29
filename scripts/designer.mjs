@@ -4,6 +4,7 @@
  *
  * `pnpm design [--port <n>]` — resolve config, doctor, build, watch, Expo preview.
  * `pnpm design:doctor` / `--check`  — verify setup only, no server.
+ * `--build`                         — one validated build, no server or watcher.
  *
  * Config: design.config.json at repo root
  * {
@@ -434,7 +435,7 @@ function runPnpm(args, cwd) {
 
 /**
  * Atomically build the design source into cfg.out.
- * Builds into <out>.__building__, renames to <out> on success.
+ * Builds into <out>.<pid>.__building__, renames to <out> on success.
  * On failure removes the temp dir and leaves <out> untouched (last-good).
  *
  * Note: kitPath is NOT forwarded to ds build as a CLI flag — the ds CLI reads
@@ -446,7 +447,8 @@ function runPnpm(args, cwd) {
  * @returns {{ ok: boolean, error?: string, durationMs: number }}
  */
 export async function buildAtomically(cfg, cliJs = CLI_JS) {
-  const tmp = cfg.out + ".__building__";
+  // Unique per process: a one-shot --build may overlap a running watcher.
+  const tmp = `${cfg.out}.${process.pid}.__building__`;
   if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
 
   const args = [cliJs, "build", cfg.source, "--out", tmp];
@@ -563,7 +565,7 @@ export function launchExpo(previewDir, port, kitPath) {
  *  - filename must be truthy
  *  - must not be inside node_modules
  *  - must not be the status file
- *  - must not be inside outDir or outDir.__building__ (prevents rebuild loops)
+ *  - must not be inside outDir or its .__building__ staging dirs (prevents rebuild loops)
  *  - must have a source-code extension (.ts .tsx .json .mjs .js)
  *
  * @param {string|null|undefined} filename
@@ -578,8 +580,8 @@ export function shouldTrigger(filename, outDir, watchDir) {
 
   const absFilename = isAbsolute(filename) ? filename : join(watchDir, filename);
   const normalOut = outDir.endsWith("/") ? outDir : outDir + "/";
-  const normalTmp = outDir + ".__building__/";
-  if (absFilename.startsWith(normalOut) || absFilename.startsWith(normalTmp)) return false;
+  if (absFilename.startsWith(normalOut)) return false;
+  if (absFilename.startsWith(outDir + ".") && absFilename.includes(".__building__/")) return false;
 
   const ext = filename.slice(filename.lastIndexOf("."));
   return [".ts", ".tsx", ".json", ".mjs", ".js"].includes(ext);
@@ -659,6 +661,7 @@ async function main() {
     options: {
       check:  { type: "boolean" },
       doctor: { type: "boolean" },
+      build:  { type: "boolean" },
       port:   { type: "string", short: "p" },
       help:   { type: "boolean", short: "h" },
     },
@@ -671,6 +674,7 @@ async function main() {
 pnpm design [--port <n>]  Build, watch, and serve the design preview.
 pnpm design:doctor        Check prerequisites and config; exit 0/1.
   --check / --doctor      Same as design:doctor (non-interactive).
+  --build                 Build the configured source once and exit 0/1.
   --port / -p <n>         Port for Expo web (default: ${DEFAULT_PORT}).
 `);
     process.exit(0);
@@ -717,6 +721,18 @@ pnpm design:doctor        Check prerequisites and config; exit 0/1.
 
   // Always rebuild CLI on startup to pick up schema/compiler changes
   if (!(await rebuildCli())) process.exit(1);
+
+  if (flags.build) {
+    writeStatus(cfg.statusFile, { state: "building" });
+    const result = await buildAtomically(cfg);
+    writeStatus(
+      cfg.statusFile,
+      result.ok
+        ? { state: "ok", durationMs: result.durationMs }
+        : { state: "error", error: result.error, durationMs: result.durationMs },
+    );
+    process.exit(result.ok ? 0 : 1);
+  }
 
   // Ensure preview deps (frozen-lockfile only)
   if (!(await ensurePreviewDeps(cfg.preview))) process.exit(1);
